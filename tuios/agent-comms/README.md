@@ -1691,7 +1691,10 @@ open `agent-comms watch --view tree --tree RUN` in a terminal. Example array:
 ```
 
 Use actual current identities. Only the creator can replace/delete a named tree;
-`tree show RUN` inspects it and `tree delete RUN` removes it. Nodes use stable
+`tree list` lists registered trees as JSON, with names, titles, owners, node counts,
+and member agents. Listing is read-only and needs no caller identity or context
+lookup (restart an older listener once to enable the command).
+`tree show RUN` inspects one tree and `tree delete RUN` removes it. Nodes use stable
 IDs, optional parent IDs, labels, and optional agent names. The silent watcher
 shows pending counts, active speaker/recipient highlights and directed arrows.
 External participants appear temporarily. State survives listener restarts;

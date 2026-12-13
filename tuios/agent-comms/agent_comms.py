@@ -47,7 +47,7 @@ PREFIX_POLICY = "explicit"
 CAPABILITIES = {"prefix_policy": PREFIX_POLICY, "spatial_prefix": True, "audio_control": True,
                 "pane_identity": True, "pane_identity_clear": True, "shell_identity": True, "queue_preview": True, "tree_navigation": True, "log_view": True,
                 "name_identity": True, "conversation_view": True, "presentation_lifecycle": True, "tree_view": True,
-                "inline_agent_role": True}
+                "inline_agent_role": True, "tree_list": True}
 MAX_FRAME = 65536
 MAX_MESSAGE = 8192
 QUEUE_LIMIT = 256
@@ -1784,6 +1784,10 @@ class Server:
                                            "warnings": warnings,
                                            "estimated_total_seconds": self.estimated_total_seconds()})
                 self.schedule_title_refresh(message["name"], request.get("pane_env"))
+            elif request.get("command") == "tree" and request.get("action") == "list":
+                state = await asyncio.to_thread(allocation.read_state, self.paths.state)
+                await write_frame(writer, {"ok": True, "protocol_version": VERSION,
+                                           "result": tree_view.list_trees(state)})
             elif request.get("command") in ("role", "tree"):
                 env = await asyncio.to_thread(request_owner_env, request)
                 store = pane_identity.store(self.paths, lock=FileLock, atomic_json=atomic_json, private_dir=private_dir)
@@ -2008,8 +2012,8 @@ def parser():
     role.add_argument("value", nargs="?")
     role.add_argument("--clear", action="store_true")
     tree = subs.add_parser("tree", help="Manage a named display tree owned by your identity")
-    tree.add_argument("action", choices=("set", "show", "delete"))
-    tree.add_argument("tree_name")
+    tree.add_argument("action", choices=("set", "show", "delete", "list"))
+    tree.add_argument("tree_name", nargs="?")
     tree.add_argument("--title", help="Main screen title (set only); empty string restores the tree name")
     tree.add_argument("--file", help="JSON array of nodes, or '-' for stdin (set only)")
     for sub in (identity, bags, bag_status, bag_reset, review, serve_parser, service, restart, send_parser, watcher,
@@ -2065,6 +2069,12 @@ def main(argv=None):
     args = parser().parse_args(argv)
     try:
         paths = Paths.resolve(args)
+        if args.command == "tree":
+            if args.action == "list":
+                if args.tree_name is not None or args.file is not None or args.title is not None:
+                    raise CommsError("tree list takes no tree name, --file, or --title.")
+            elif args.tree_name is None:
+                raise CommsError(f"tree {args.action} requires a tree name.")
         if args.command == "context" and args.agent_role is not None:
             if args.clear or args.clear_all or args.refill:
                 raise CommsError("--agent-role cannot be combined with context clearing or refill.")
@@ -2192,6 +2202,9 @@ def main(argv=None):
             if reload_watcher:
                 original_args = list(sys.argv[1:] if argv is None else argv)
                 os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *original_args])
+        elif args.command == "tree" and args.action == "list":
+            require_capability(endpoint(paths), "tree_list", "Restart agent-comms listener to enable tree list.")
+            print(json.dumps(asyncio.run(rpc(paths, "tree", action="list"))["result"]))
         else:
             config = load_config(paths.config)
             if args.command == "context":

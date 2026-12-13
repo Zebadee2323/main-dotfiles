@@ -105,6 +105,16 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(view.name_label({'kind': 'agent', 'name': 'Dennis'}), 'Dennis · supervisor')
         self.assertEqual(view.name_label({'kind': 'user', 'name': 'Dennis'}), 'Dennis')
 
+    def test_tree_listing_is_sorted_and_contains_discoverable_metadata(self):
+        self.change(nodes=[{'id': 'a', 'agent': 'Dennis'}, {'id': 'group', 'label': 'Engine'}], title='Work')
+        t.change(self.state, self.debbie, {'command': 'tree', 'action': 'set', 'tree_name': 'alpha',
+                                         'nodes': [{'id': 'a', 'agent': 'Debbie'}]})
+        self.assertEqual(t.list_trees(self.state), [
+            {'name': 'alpha', 'title': '', 'owner': 'Debbie', 'node_count': 1, 'agents': ['Debbie']},
+            {'name': 'run', 'title': 'Work', 'owner': 'Dennis', 'node_count': 2, 'agents': ['Dennis']},
+        ])
+        self.assertEqual(t.list_trees(None), [])
+
 
 class TreeCleanupTests(unittest.TestCase):
     def state(self):
@@ -152,6 +162,32 @@ import agent_comms as app
 
 
 class TreeProtocolTests(Fixture):
+    def test_list_is_read_only_and_requires_no_caller_binding_or_config(self):
+        self.start_server()
+        result = self.cli('tree', 'list')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [])
+        self.assertFalse((self.paths.state / 'allocation.json').exists())
+        sender = self.sender('Alice')
+        _, stream = self.request('tree', action='set', tree_name='team', title='My team',
+                                 nodes=[{'id': 'root', 'agent': 'Alice'}], pane_env=sender['pane_env'])
+        self.assertTrue(json.loads(stream.readline())['ok'])
+        before = (self.paths.state / 'allocation.json').read_bytes()
+        self.paths.config.unlink()
+        result = self.cli('tree', 'list')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [
+            {'name': 'team', 'title': 'My team', 'owner': 'Alice', 'node_count': 1, 'agents': ['Alice']},
+        ])
+        self.assertEqual((self.paths.state / 'allocation.json').read_bytes(), before)
+
+    def test_tree_list_rejects_extra_arguments_and_other_actions_need_a_name(self):
+        for args in (('list', 'team'), ('list', '--title', 'Title'), ('list', '--file', 'nodes.json'),
+                     ('show',), ('set',), ('delete',)):
+            result = self.cli('tree', *args)
+            self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.paths.state.exists())
+
     def test_role_tree_ownership_queue_snapshot_and_persistence(self):
         sender = self.sender('Alice')
         other = self.sender('Bob')

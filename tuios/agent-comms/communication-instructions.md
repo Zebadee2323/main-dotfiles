@@ -167,7 +167,8 @@ parents may follow children in the file, but cycles and duplicate identities
 are rejected. Up to 256 nodes and depth 32 are supported, subject to the shared
 metadata size limit. Only the creating identity may replace/delete its tree.
 Use stable IDs and short labels. Do not invent identities or modify other
-agents' roles. `tree show RUN_NAME` inspects a tree;
+agents' roles. `tree list` discovers registered trees without a context lookup;
+`tree show RUN_NAME` inspects a tree;
 `tree delete RUN_NAME` removes your tree. Names accept letters, digits, dots,
 underscores and hyphens. Trees and roles clear on an explicit bag reset.
 

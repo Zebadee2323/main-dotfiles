@@ -26,6 +26,14 @@ def text(value, what, limit=128):
     return value
 
 
+def list_trees(state):
+    """Read-only discovery; no caller identity or tree ownership is required."""
+    return [{"name": name, "title": tree.get("title", ""), "owner": tree["owner"],
+             "node_count": len(tree["nodes"]),
+             "agents": sorted(node["agent"] for node in tree["nodes"] if node.get("agent"))}
+            for name, tree in sorted((state or {}).get("display_trees", {}).items())]
+
+
 def validate_nodes(nodes, state):
     if not isinstance(nodes, list) or not 1 <= len(nodes) <= 256:
         raise ValueError("Supply an array of 1-256 nodes.")
