@@ -497,8 +497,10 @@ def voice_review(paths: Paths, config: dict, *, all_voices=False) -> None:
                 print("Not approved; will be offered again next time.")
 
 
-def communication_instructions(config):
-    template = Path(__file__).with_name("communication-instructions.md").read_text(encoding="utf-8")
+def communication_instructions(config, *, compact=False):
+    reference = Path(__file__).resolve().with_name("communication-instructions.md")
+    template_path = reference.with_name("startup-instructions.md") if compact else reference
+    template = template_path.read_text(encoding="utf-8")
     user = config.get("user", {})
     if "name" in user:
         name = json.dumps(clean_text(user["name"]), ensure_ascii=False)
@@ -523,10 +525,11 @@ def communication_instructions(config):
                     '(e.g. `<break time="0.3s" />`), never v3-only tags (`[warm]`, `[excited]`). '
                     "Plain text is valid; avoid gratuitous markup.")
     values = {
+        "reference_path": str(reference),
         "speech_guidance": guidance,
         "user_guidance": user_guidance,
     }
-    return re.sub(r"\{(speech_guidance|user_guidance)\}", lambda m: values[m[1]], template)
+    return re.sub(r"\{(reference_path|speech_guidance|user_guidance)\}", lambda m: values[m[1]], template)
 
 
 def source_session(source):
@@ -2013,6 +2016,7 @@ def parser():
     history.add_argument("--no-color", action="store_true", help="Disable history heading colors")
     instructions = subs.add_parser("instructions", help="Print shared communication instructions without allocating identity")
     instructions.add_argument("--format", choices=("json", "text"), default="json")
+    instructions.add_argument("--compact", "--codex", action="store_true", help="Render the compact startup instructions")
     instructions.add_argument("--bootstrap", action="store_true", help="Also resolve the local caller's context for startup hooks")
     instructions.add_argument("--startup-scope", action="store_true", help="Include a non-secret listener fingerprint without resolving identity")
     role = subs.add_parser("role", help="Set your persistent display role (independent of send --role)")
@@ -2305,7 +2309,7 @@ def main(argv=None):
                     LOG.removeHandler(handler)
                     handler.close()
             elif args.command == "instructions":
-                assignment = {"instructions": communication_instructions(config)}
+                assignment = {"instructions": communication_instructions(config, compact=args.compact)}
                 if args.bootstrap or args.startup_scope:
                     try:
                         # Prove that terminal and model server use the same

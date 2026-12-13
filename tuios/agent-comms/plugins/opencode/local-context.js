@@ -11,7 +11,7 @@ export async function localContext(options = {}, run = execute) {
   const configured = options.python || process.env.AGENT_COMMS_PYTHON
   const python = configured || (process.platform === "win32" ? "py" : "python3")
   const args = [...(!configured && process.platform === "win32" ? ["-3"] : []), helper,
-    "instructions", "--bootstrap"]
+    "instructions", "--compact", "--bootstrap"]
   const result = await run(python, args, { timeout: 15000, maxBuffer: 128 * 1024, windowsHide: true })
   const data = JSON.parse(result.stdout)
   return data.identity && data.owner && data.listener

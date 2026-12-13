@@ -25,7 +25,7 @@ def main():
         session_id = event.get("session_id")
         if not isinstance(session_id, str) or not session_id:
             raise ValueError("Missing session ID")
-        command = [sys.executable, str(resolve_helper()), "instructions", "--bootstrap"]
+        command = [sys.executable, str(resolve_helper()), "instructions", "--compact", "--bootstrap"]
         result = subprocess.run(command, capture_output=True, encoding="utf-8", timeout=12, check=True)
         # The hook runs in the launching terminal, not a shared model server.
         # Its checked context also prefixes that terminal's tuios pane title.

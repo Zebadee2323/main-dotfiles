@@ -75,6 +75,9 @@ console.log(JSON.stringify(event.system));
                                 env=self.env, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         instructions = json.loads(result.stdout)[0]["text"]
+        self.assertIn("Close every human-facing turn with `agent-comms send`", instructions)
+        self.assertIn(str(ROOT / "communication-instructions.md"), instructions)
+        self.assertNotIn("## Persistent roles and live trees", instructions)
         self.assertIn('"Oli" in written responses and `--msg`', instructions)
         self.assertIn('Use "Ollie" in `--tts`', instructions)
         self.assertFalse(self.paths.state.exists())
@@ -152,10 +155,13 @@ class CodexHookTests(Fixture):
             outputs.append(json.loads(result.stdout)["hookSpecificOutput"])
         self.assertTrue(all(output == outputs[0] for output in outputs))
         self.assertEqual(outputs[0]["hookEventName"], "SessionStart")
-        self.assertIn("agent-comms send", outputs[0]["additionalContext"])
-        self.assertIn("--name RETURNED_NAME --epoch RETURNED_EPOCH", outputs[0]["additionalContext"])
-        self.assertIn('"Oli" in written responses and `--msg`', outputs[0]["additionalContext"])
-        self.assertIn('Use "Ollie" in `--tts`', outputs[0]["additionalContext"])
+        text = outputs[0]["additionalContext"]
+        self.assertIn("Close every human-facing turn with `agent-comms send`", text)
+        self.assertIn("--name RETURNED_NAME --epoch RETURNED_EPOCH", text)
+        self.assertIn('"Oli" in written responses and `--msg`', text)
+        self.assertIn('Use "Ollie" in `--tts`', text)
+        self.assertIn(str(ROOT / "communication-instructions.md"), text)
+        self.assertNotIn("## Persistent roles and live trees", text)
         self.assertFalse(self.paths.state.exists(), "instruction hooks must not allocate identities")
 
     def test_codex_bootstrap_feeds_checked_context_and_names_pane_before_model(self):

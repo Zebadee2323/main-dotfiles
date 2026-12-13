@@ -51,9 +51,8 @@ shell ownership. The epoch changes only after an explicit administrative reset.
 - Nonempty `prefix` is the exact introduction, without trailing whitespace.
   Start BOTH arguments with it exactly once, unchanged; go straight to the update
   without another introduction, even on the first message.
-- Empty `prefix`: introduce yourself with the returned `name` in BOTH arguments
-  on the first session message and whenever identity changes; otherwise omit it.
-  Use the returned name for any self-introduction.
+- Empty `prefix`: go straight to the update in both arguments. The sender's
+  name is already associated with the message.
 - Introductions precede speech markup. The program never inserts/rewrites prefixes.
 - Name/epoch mismatch or missing/wrong/stale/duplicated introduction errors without queueing.
   On name/epoch/prefix mismatch, use the returned fresh context, revise, and retry

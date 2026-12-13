@@ -99,7 +99,7 @@ import assert from "node:assert/strict";
 import {{ createPlugin }} from {json.dumps((ROOT / "plugins/opencode/index.js").as_uri())};
 let hooks = {{}}, capture, calls = 0;
 await createPlugin(async (_, args) => {{
-  calls++; assert.deepEqual(args.slice(-2), ["instructions", "--startup-scope"]);
+  calls++; assert.deepEqual(args.slice(-3), ["instructions", "--compact", "--startup-scope"]);
   return {{stdout: JSON.stringify({{instructions:"Communication instructions", listener:"a".repeat(64)}})}};
 }}, {{}}).setup({{
   rpc: {{register: async (_, methods) => {{capture = methods.capture;}}}},
@@ -151,7 +151,7 @@ const snapshot = {{owner: "owner-a", listener:"local-listener", identity: {{name
 let calls = 0;
 const data = await localContext({{python: "local-python"}}, async (python, args, opts) => {{
   calls++; assert.equal(python, "local-python");
-  assert.deepEqual(args.slice(-2), ["instructions", "--bootstrap"]);
+  assert.deepEqual(args.slice(-3), ["instructions", "--compact", "--bootstrap"]);
   assert.equal(opts.timeout, 15000);
   return {{stdout: JSON.stringify(snapshot)}};
 }});

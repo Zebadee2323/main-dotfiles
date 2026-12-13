@@ -1445,7 +1445,7 @@ CLI. The adapter is packaged under `plugins/codex/`; its `SessionStart` hook
 returns `hookSpecificOutput.additionalContext` for `startup`, `resume`, `clear`,
 `compact`, and `fork` events. It resolves the canonical helper through the
 installed launcher, even when Codex runs a cached copy of the plugin.
-The hook uses `instructions --bootstrap` to resolve context in the launching
+The hook uses `instructions --compact --bootstrap` to resolve context in the launching
 terminal before the model processes a prompt, prefix the tuios title, and include
 the checked `name`/`epoch`/`prefix` in `additionalContext`. The model should reuse
 it rather than make a redundant initial lookup. Startup context failures retain
@@ -1531,8 +1531,10 @@ a single atomic write of the name, voice, and binding; a crash can consume a nam
 the client never saw but cannot expose partial JSON or reissue that name.
 Child-agent-specific Codex hooks are not installed; the adapter targets SessionStart.
 
-[communication-instructions.md](communication-instructions.md) is the single
-template used by both adapters. It defines the communication rhythm:
+[startup-instructions.md](startup-instructions.md) is the compact startup
+template shared by Codex and OpenCode. It tells the agent to read the full
+[communication instructions](communication-instructions.md) from disk.
+The full reference defines the communication rhythm:
 open longer tasks, send useful progress, and **close every turn immediately
 before the final text response**, even for short answers. It preserves the
 native-voice exception and Claude Code readability guidance, requests editor
