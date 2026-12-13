@@ -16,6 +16,10 @@ claude
 
 Or invoke `./bin/opencode`, `./bin/codex`, or `./bin/claude` directly.
 All arguments are forwarded.
+The OpenCode shim adds `--standalone` to conversation launches (TUI, `mini`, and
+`run`), whether or not an editor is found, including outside tuios. Help and
+administrative commands are passed through unchanged. Explicit `--server`
+conversation launches are rejected; use the real executable for those.
 The Codex shim adds `--no-daemon` so its tools inherit the launching terminal's
 environment, including tuios pane identity, whether or not an editor is found.
 It also defaults each spawned Codex session to `workspace-write` with
@@ -55,12 +59,13 @@ Tokens stay in the launch environment, not arguments or files. Except for the
 Codex session defaults above, existing harness permissions remain in force.
 No global/project config is written.
 OpenCode administrative commands are handled by the upstream launcher without
-Naia config; explicit `--server` conversation launches are rejected upstream.
+Naia config.
 
-Outside tuios these shims launch the real CLI directly; the Codex shim still adds
-`--no-daemon`. Inside tuios, inherited
+Outside tuios these shims launch the real CLI directly, retaining OpenCode's
+`--standalone` and Codex's `--no-daemon` defaults. Inside tuios, inherited
 `NVIM`, `NVIM_LISTEN_ADDRESS`, and `NAIA_MCP_TOKEN` are cleared before discovery.
-No ready editor means a warning and an ordinary launch. Discovery errors and
+No ready editor means a warning and a launch without editor integration, still
+using those private-server defaults. Discovery errors and
 ambiguous editor matches cancel the launch instead of guessing.
 
 Select a particular editor pane when multiple editors are ready:

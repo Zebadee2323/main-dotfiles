@@ -142,12 +142,57 @@ def discover(env):
     return next(iter(matches.values()), None)
 
 
+def standalone_opencode_args(args):
+    """Use a private server for conversations, not administrative commands."""
+    value_flags = {
+        "--server", "--session", "-s", "--prompt", "--log-level",
+        "--model", "-m", "--agent", "--format", "--file", "-f",
+        "--title", "--replay-limit",
+    }
+    positional_seen = False
+    standalone = False
+    server = False
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        flag, separator, _ = arg.partition("=")
+        if flag in {"--help", "-h", "--version", "-v", "--completions", "--wizard"}:
+            return args
+        if arg == "--":
+            break
+        if flag in value_flags:
+            server |= flag == "--server"
+            if not separator:
+                index += 1
+                if index >= len(args):
+                    raise ValueError(f"missing value for {flag}")
+        else:
+            standalone |= arg == "--standalone"
+            if not arg.startswith("-") and not positional_seen:
+                positional_seen = True
+                if arg not in {"run", "mini"} and not os.path.isdir(os.path.expanduser(arg)):
+                    return args
+        index += 1
+    if server:
+        raise ValueError("this shim requires a private server, not an explicit --server")
+    if standalone:
+        return args
+    index = args.index("--") if "--" in args else len(args)
+    return args[:index] + ["--standalone"] + args[index:]
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if not argv or argv[0] not in {"opencode", "codex", "claude"}:
         warn("usage: tuios-naia {opencode|codex|claude} [arguments...]")
         return 2
     target, *args = argv
+    if target == "opencode":
+        try:
+            args = standalone_opencode_args(args)
+        except ValueError as error:
+            warn(str(error))
+            return 1
     env = os.environ.copy()
     try:
         executable, path = cli_path(target, env)

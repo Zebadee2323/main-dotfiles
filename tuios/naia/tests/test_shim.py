@@ -154,17 +154,17 @@ class ShimTests(unittest.TestCase):
         discover.assert_not_called()
         self.assertEqual(execute.call_args.args[:2], ("/real/cli", ["claude", "run", "hello world"]))
 
-    def test_outside_tuios_passes_through(self):
+    def test_outside_tuios_uses_standalone(self):
         _, execute, discover = self.launch({"NVIM": "/original"})
         discover.assert_not_called()
-        self.assertEqual(execute.call_args.args[:2], ("/real/cli", ["opencode", "run", "hello world"]))
+        self.assertEqual(execute.call_args.args[:2], ("/real/cli", ["opencode", "run", "hello world", "--standalone"]))
         self.assertEqual(execute.call_args.args[2]["NVIM"], "/original")
 
     def test_selected_editor_delegates_to_its_launcher(self):
         env = dict(ENV, NVIM="/wrong", NVIM_LISTEN_ADDRESS="/wrong", NAIA_MCP_TOKEN="stale")
         _, execute, _ = self.launch(env, ("/correct", "/plugin/launcher", "editor"))
         executable, args, child = execute.call_args.args
-        self.assertEqual(args, [executable, "/plugin/launcher", "opencode", "run", "hello world"])
+        self.assertEqual(args, [executable, "/plugin/launcher", "opencode", "run", "hello world", "--standalone"])
         self.assertEqual(child["NVIM"], "/correct")
         self.assertNotIn("NVIM_LISTEN_ADDRESS", child)
         self.assertNotIn("NAIA_MCP_TOKEN", child)
@@ -173,8 +173,27 @@ class ShimTests(unittest.TestCase):
     def test_no_editor_falls_back_without_stale_credentials(self):
         _, execute, _ = self.launch(dict(ENV, NAIA_MCP_TOKEN="stale", NVIM="/wrong"))
         self.assertEqual(execute.call_args.args[0], "/real/cli")
+        self.assertEqual(execute.call_args.args[1], ["opencode", "run", "hello world", "--standalone"])
         self.assertNotIn("NVIM", execute.call_args.args[2])
         self.assertNotIn("NAIA_MCP_TOKEN", execute.call_args.args[2])
+
+    def test_opencode_standalone_arguments(self):
+        build = MODULE["standalone_opencode_args"]
+        for args in ([], ["mini"], ["--model", "provider/model", "mini"],
+                     ["run", "hello world"], [str(MODULE["BIN"])]):
+            with self.subTest(args=args):
+                self.assertEqual(build(args), args + ["--standalone"])
+        self.assertEqual(build(["run", "--", "--help"]),
+                         ["run", "--standalone", "--", "--help"])
+        self.assertEqual(build(["mini", "--standalone"]), ["mini", "--standalone"])
+        for args in (["service", "status"], ["mcp", "list"], ["api", "get", "/api/info"],
+                     ["--help"], ["mini", "--help"], ["--version"]):
+            with self.subTest(args=args):
+                self.assertEqual(build(args), args)
+        for args in (["--server", "http://localhost:4096"],
+                     ["mini", "--server=http://localhost:4096"], ["--model"]):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                build(args)
 
     def test_discovery_errors_cancel_launch(self):
         status, execute, _ = self.launch(ENV, error=MODULE["DiscoveryError"]("forbidden"))
