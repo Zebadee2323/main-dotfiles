@@ -26,6 +26,13 @@ def text(value, what, limit=128):
     return value
 
 
+def tree_name(value):
+    name = text(value, "Tree name", 64)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
+        raise ValueError("Tree names use letters, digits, dots, underscores, and hyphens.")
+    return name
+
+
 def list_trees(state):
     """Read-only discovery; no caller identity or tree ownership is required."""
     return [{"name": name, "title": tree.get("title", ""), "owner": tree["owner"],
@@ -83,9 +90,7 @@ def change(state, binding, request):
             text(value, "Role")
         binding["agent_role"] = value
         return {"name": binding["name"], "role": value}
-    name = text(request.get("tree_name"), "Tree name", 64)
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
-        raise ValueError("Tree names use letters, digits, dots, underscores, and hyphens.")
+    name = tree_name(request.get("tree_name"))
     trees = state.setdefault("display_trees", {})
     current = trees.get(name)
     action = request.get("action")

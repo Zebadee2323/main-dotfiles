@@ -1117,11 +1117,11 @@ def restart_watchers(paths: Paths):
 
 
 async def watch(paths: Paths, *, color: bool, width: int, muted=False, flash=True, settings=None, vfx=True,
-                view="captions", animate=True, tree="default"):
+                view="captions", animate=True, tree="default", tree_filter=None):
     revision = watcher_revision(paths)
     worker = None
     if view == "log":
-        stream = asyncio.create_task(watch_log(paths, color=color, animate=animate))
+        stream = asyncio.create_task(watch_log(paths, color=color, animate=animate, tree_filter=tree_filter))
     elif view in ("convo", "tree"):
         # Always silent: never claims speech, synthesizes, or plays audio.
         stream = asyncio.create_task(watch_conversation(paths, color=color, animate=animate, tree=tree if view == "tree" else None))
@@ -1309,14 +1309,19 @@ def valid_display_message(message):
             and message.get("phase") in ("preparing", "displaying"))
 
 
-async def watch_log(paths: Paths, *, color=True, animate=True, size=None, writer=None):
-    return await watch_conversation(paths, color=color, animate=animate, size=size, writer=writer, log=True)
+async def watch_log(paths: Paths, *, color=True, animate=True, size=None, writer=None, tree_filter=None):
+    return await watch_conversation(paths, color=color, animate=animate, size=size, writer=writer,
+                                    log=True, tree_filter=tree_filter)
 
 
-async def watch_conversation(paths: Paths, *, color=True, animate=True, size=None, writer=None, tree=None, log=False):
+async def watch_conversation(paths: Paths, *, color=True, animate=True, size=None, writer=None, tree=None, log=False,
+                             tree_filter=None):
     """Silent pane watchers driven by the listener's shared queue and lifecycle."""
     if log:
-        view = history_view.LogView(color=color, animate=animate)
+        view = history_view.LogView(color=color, animate=animate, tree_filter=tree_filter)
+        if tree_filter is not None:
+            state = await asyncio.to_thread(allocation.read_state, paths.state)
+            view.metadata(tree_view.presentation(state))
         config = load_config(paths.config) if paths.config.exists() else {}
         history_size = config.get("history_size", message_history.MAX_ENTRIES)
         view.update(await asyncio.to_thread(message_history.read, paths.state, history_size,
@@ -1336,6 +1341,7 @@ async def watch_conversation(paths: Paths, *, color=True, animate=True, size=Non
                 info = endpoint(paths)
                 if (info.get("presentation_lifecycle") is not True
                         or (log and info.get("log_view") is not True)
+                        or (log and tree_filter is not None and info.get("tree_view") is not True)
                         or (not log and tree is not None and info.get("tree_navigation") is not True)
                         or (not log and tree is None and info.get("queue_preview") is not True)):
                     view.notice = "listener too old; run 'agent-comms restart all'"
@@ -1978,6 +1984,7 @@ def parser():
     watcher.add_argument("--view", choices=("captions", "convo", "tree", "log"), default="captions",
                           help="captions: dock caption line with speech (default); convo/tree/log: silent pane-sized views")
     watcher.add_argument("--tree", default="default", help="Named tree to display (default: default)")
+    watcher.add_argument("--tree-filter", metavar="TREE_NAME", help="Log only messages whose sender or recipient is a tree member (log view only)")
     watcher.add_argument("--no-animation", action="store_true", help="Disable arrival slides in conversation and log views")
     watcher.add_argument("--no-color", action="store_true")
     watcher.add_argument("--width", type=int, default=96, help="Maximum display cells (default: 96)")
@@ -2075,6 +2082,13 @@ def main(argv=None):
                     raise CommsError("tree list takes no tree name, --file, or --title.")
             elif args.tree_name is None:
                 raise CommsError(f"tree {args.action} requires a tree name.")
+        if args.command == "watch" and args.tree_filter is not None:
+            if args.view != "log":
+                raise CommsError("--tree-filter is only valid with --view log.")
+            try:
+                tree_view.tree_name(args.tree_filter)
+            except ValueError as exc:
+                raise CommsError(str(exc)) from None
         if args.command == "context" and args.agent_role is not None:
             if args.clear or args.clear_all or args.refill:
                 raise CommsError("--agent-role cannot be combined with context clearing or refill.")
@@ -2198,7 +2212,7 @@ def main(argv=None):
             reload_watcher = asyncio.run(watch(
                 paths, color=not args.no_color and "NO_COLOR" not in os.environ, width=args.width,
                 muted=args.mute, flash=args.flash, settings=settings, vfx=args.vfx,
-                view=args.view, animate=not args.no_animation, tree=args.tree))
+                view=args.view, animate=not args.no_animation, tree=args.tree, tree_filter=args.tree_filter))
             if reload_watcher:
                 original_args = list(sys.argv[1:] if argv is None else argv)
                 os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve()), *original_args])

@@ -1748,6 +1748,23 @@ playback progress react to the same lifecycle as the other watchers. Use
 `watch --view log --no-animation` for immediate arrivals. `history` stays a
 standard one-shot log with filters, JSON, and raw output.
 
+To follow only a tree's agents:
+
+```sh
+agent-comms tree list
+agent-comms watch --view log --tree-filter RUN_NAME
+```
+
+The filter includes a message if **either** its sender **or its resolved agent
+recipient** is a member node of that tree. This includes an outside agent sending
+to a tree member, as well as members speaking to the user or outside agents.
+Grouping labels and tree ownership alone do not count as membership; a user
+recipient with the same name as an agent does not count either. History, queued
+indicators, and current-speaker activity are filtered together. Membership changes
+refresh the view and apply to retained history; missing or deleted trees show no
+messages rather than falling back to the unfiltered log. Offline startup uses
+saved tree metadata. `--tree-filter` is only valid with `--view log`.
+
 ### Automatic tree metadata cleanup
 
 Each `tree set` checks a fresh, complete pane inventory before applying the tree.

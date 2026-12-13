@@ -215,4 +215,7 @@ to the first five messages, while pending counts include the full queue.
 queued records are labelled, and the current speaker highlights with shared
 playback progress. It reconnects and reloads with the other watchers and stays
 silent. Use `watch --view log --no-animation` to disable arrival slides.
+Add `--tree-filter RUN_NAME` to the log watcher to include only messages whose
+sender or resolved agent recipient belongs to that tree. Incoming messages from
+outside agents still qualify when their recipient is a tree member.
 `history` is one-shot only; its JSON/raw formats and filters remain available.

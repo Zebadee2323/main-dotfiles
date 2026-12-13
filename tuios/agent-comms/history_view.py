@@ -77,12 +77,30 @@ def document(messages, width=88, color=False):
 
 
 class LogView:
-    def __init__(self, *, color=True, animate=True):
+    def __init__(self, *, color=True, animate=True, tree_filter=None):
         self.color, self.animate = color, animate
         self.messages, self.entered, self.previous = [], {}, None
         self.message, self.queued, self.offline, self.notice = None, [], True, None
+        self.tree_filter, self.members, self.tree_missing = tree_filter, set(), tree_filter is not None
+
+    def metadata(self, presentation):
+        tree = presentation.get('trees', {}).get(self.tree_filter)
+        members = {node['agent'].lower() for node in (tree or {}).get('nodes', []) if node.get('agent')}
+        changed = members != self.members or (tree is None) != self.tree_missing
+        self.members, self.tree_missing = members, tree is None
+        return changed
+
+    def matches(self, message):
+        if self.tree_filter is None:
+            return True
+        recipient = message.get('recipient')
+        recipient = recipient if isinstance(recipient, dict) else {}
+        return (str(message.get('name', '')).lower() in self.members
+                or (recipient.get('kind') == 'agent'
+                    and str(recipient.get('name', '')).lower() in self.members))
 
     def update(self, messages, now, *, snapshot=False):
+        messages = [message for message in messages if self.matches(message)]
         ids = [key(m) for m in messages]
         if self.animate and self.previous is not None and not snapshot:
             for uid in ids:
@@ -96,8 +114,15 @@ class LogView:
 
     def receive(self, messages, response, now, *, snapshot=False):
         self.offline, self.notice = False, None
-        self.message, self.queued = response.get('message'), response.get('queued', [])
-        self.update(messages, now, snapshot=snapshot)
+        membership_changed = self.metadata(response.get('presentation', {})) if self.tree_filter is not None else False
+        message = response.get('message')
+        self.message = message if message and self.matches(message) else None
+        # Queue summaries after the first five omit recipients. Resolve those
+        # against retained records without increasing the shared frame size.
+        retained = {message['uid']: message for message in messages if message.get('uid')}
+        self.queued = [message for message in response.get('queued', [])
+                       if self.matches({**retained.get(message.get('uid'), {}), **message})]
+        self.update(messages, now, snapshot=snapshot or membership_changed)
 
     def disconnect(self):
         self.offline, self.message, self.queued = True, None, []
@@ -108,7 +133,8 @@ class LogView:
     def render(self, width, height, now):
         width, height = max(1, width), max(1, height)
         canvas = c.Canvas(width, height)
-        c.view_header(canvas, width, 'log', self.message, offline=self.offline, notice=self.notice)
+        label = 'log' if self.tree_filter is None else f'log · {self.tree_filter}'
+        c.view_header(canvas, width, label, self.message, offline=self.offline, notice=self.notice)
         if height < 2:
             return canvas.lines(self.color)
         message = self.message or {}
@@ -128,7 +154,9 @@ class LogView:
                 detail += ' ' + '▰' * filled + '▱' * (8 - filled)
         put(canvas, 0, 1, detail, '2')
         if not self.messages:
-            put(canvas, 0, 2, 'Waiting for messages…' if not self.offline else 'No messages in history.', '2')
+            empty = (f'Waiting for tree {self.tree_filter}…' if self.tree_filter is not None and self.tree_missing
+                     else 'Waiting for messages…' if not self.offline else 'No messages in history.')
+            put(canvas, 0, 2, empty, '2')
             return canvas.lines(self.color)
         rows = cards(self.messages, width, statuses)
         visible = rows[-max(1, height - 2):]
